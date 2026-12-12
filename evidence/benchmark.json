@@ -1,0 +1,42 @@
+{
+  "scope": "Local PostgreSQL file import, report and identical-file replay; setup excluded",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "postgres_version": "16.16 (Debian 16.16-1.pgdg12+1)",
+  "seed": 74,
+  "orders": 1000,
+  "records": 2044,
+  "batch": {
+    "batch_sha256": "5b4f3fb70e938abf193876a96160cf8ed6c57383dd615cac9d614edc5f992ef3",
+    "replayed": false,
+    "accepted": 2000,
+    "duplicate": 44,
+    "conflict": 0,
+    "invalid": 0
+  },
+  "seconds": {
+    "load": {
+      "runs": [
+        16.309579,
+        15.853022,
+        16.560986
+      ],
+      "median": 16.309579
+    },
+    "reconcile": {
+      "runs": [
+        0.086972,
+        0.067753,
+        0.069465
+      ],
+      "median": 0.069465
+    },
+    "replay": {
+      "runs": [
+        0.063361,
+        0.062351,
+        0.049298
+      ],
+      "median": 0.062351
+    }
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "scope": "Synthetic financial reconciliation via the FinLedger CLI in an isolated local database",
+  "postgres_version": "16.16 (Debian 16.16-1.pgdg12+1)",
+  "initial_batch": {
+    "batch_sha256": "8d1fe413e631c68ab7a78e8090695a10ec7aabe324d570daa0d336a100e8ce63",
+    "replayed": false,
+    "accepted": 10,
+    "duplicate": 2,
+    "conflict": 0,
+    "invalid": 0
+  },
+  "late_batch": {
+    "batch_sha256": "5c9506f22f2f0c971e952f7f46d516c5104b587c15aeb97a4a309fa5728d1a16",
+    "replayed": false,
+    "accepted": 1,
+    "duplicate": 0,
+    "conflict": 1,
+    "invalid": 1
+  },
+  "canonical_movements": 11,
+  "status_counts": {
+    "currency_mismatch": 1,
+    "unmatched_settlement": 1,
+    "overpaid": 1,
+    "pending": 1,
+    "underpaid": 1,
+    "matched": 1
+  },
+  "split_before": -400,
+  "split_after": 0,
+  "recorded_cutoff_verified": true,
+  "event_time_cutoff_verified": true,
+  "replay_preserved_audit_and_results": true,
+  "late_audit_reasons": [
+    "new_movement",
+    "event_identity_conflict",
+    "invalid_amount_minor"
+  ],
+  "payments": [
+    {
+      "payment_ref": "pay-currency",
+      "expected_currency": "USD",
+      "expected_minor": 1000,
+      "settlement_totals": {
+        "EUR": 1350
+      },
+      "settled_in_expected_minor": 0,
+      "status": "currency_mismatch",
+      "variance_minor": null
+    },
+    {
+      "payment_ref": "pay-orphan",
+      "expected_currency": null,
+      "expected_minor": null,
+      "settlement_totals": {
+        "USD": 1850
+      },
+      "settled_in_expected_minor": null,
+      "status": "unmatched_settlement",
+      "variance_minor": null
+    },
+    {
+      "payment_ref": "pay-over",
+      "expected_currency": "EUR",
+      "expected_minor": 1000,
+      "settlement_totals": {
+        "EUR": 1050
+      },
+      "settled_in_expected_minor": 1050,
+      "status": "overpaid",
+      "variance_minor": 50
+    },
+    {
+      "payment_ref": "pay-pending",
+      "expected_currency": "EUR",
+      "expected_minor": 5000,
+      "settlement_totals": {},
+      "settled_in_expected_minor": 0,
+      "status": "pending",
+      "variance_minor": -5000
+    },
+    {
+      "payment_ref": "pay-short",
+      "expected_currency": "GBP",
+      "expected_minor": 1200,
+      "settlement_totals": {
+        "GBP": 1100
+      },
+      "settled_in_expected_minor": 1100,
+      "status": "underpaid",
+      "variance_minor": -100
+    },
+    {
+      "payment_ref": "pay-split",
+      "expected_currency": "USD",
+      "expected_minor": 1000,
+      "settlement_totals": {
+        "USD": 1000
+      },
+      "settled_in_expected_minor": 1000,
+      "status": "matched",
+      "variance_minor": 0
+    }
+  ]
+}

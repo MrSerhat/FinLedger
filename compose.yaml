@@ -1,0 +1,20 @@
+name: finledger-dev
+services:
+  postgres:
+    profiles: [postgres]
+    image: postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    environment:
+      POSTGRES_DB: finledger
+      POSTGRES_USER: finledger
+      POSTGRES_PASSWORD: ${FINLEDGER_POSTGRES_PASSWORD:?Set FINLEDGER_POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${FINLEDGER_POSTGRES_PORT:-55433}:5432"
+    volumes:
+      - finledger_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finledger -d finledger"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  finledger_data:

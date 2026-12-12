@@ -1,0 +1,9 @@
+{
+  "scope": "Local FinLedger persistent Compose volume, synthetic fixtures",
+  "restart_preserved_reconciliation": true,
+  "payments": 6,
+  "initial_batch": "8d1fe413e631c68ab7a78e8090695a10ec7aabe324d570daa0d336a100e8ce63",
+  "late_batch": "5c9506f22f2f0c971e952f7f46d516c5104b587c15aeb97a4a309fa5728d1a16",
+  "split_status": "matched",
+  "split_variance_minor": 0
+}
