@@ -44,7 +44,7 @@ before its booking. The report can bound effective time and recorded transaction
 
 | Choice | Alternatives and consequence |
 | --- | --- |
-| Start with JSONL batch ingestion into PostgreSQL | A broker would add lower-latency delivery and require an atomic offset strategy. Stable business and transport identities let a later adapter use the same core. |
+| Reuse the PostgreSQL contract and writer lock for files and Kafka | The stream avoids a separate reconciliation code path. The single PostgreSQL writer boundary serves a bounded local workload. |
 | Store integer minor units and use PostgreSQL exact aggregation | Floating-point input is rejected. Fixed supported currencies simplify minor units and rule out implicit exchange. |
 | Serialize imports with a transaction advisory lock and enforce constraints | Higher throughput could use partition-specific coordination. One writer boundary preserves conflict and alias classification for the local workload. |
 | Quarantine individual contract errors in the delivery audit | A rejected individual event does not change canonical balances. An interrupted transaction or oversized source rolls back the complete provisional batch. |
@@ -64,6 +64,29 @@ outcomes. The test suite injects a pre-commit failure, verifies empty state and 
 original file. It also sends the same batch concurrently from two transactions. The local
 measurement uses a scratch database and records load, reconciliation and replay separately.
 
-The design covers positive bookings and settlement movements in USD, EUR and GBP. Streaming,
-integration with external finance feeds, automated exchange-rate application and refund workflows
-are outside the first slice.
+## Kafka commit boundary
+
+```mermaid
+sequenceDiagram
+    participant Broker as Kafka
+    participant Consumer as FinLedger
+    participant DB as PostgreSQL
+    Broker->>Consumer: Message at topic ID, partition, offset
+    Consumer->>DB: Classify delivery and insert receipt in one transaction
+    DB-->>Consumer: Durable commit or existing receipt
+    Consumer->>Broker: Acknowledge next offset synchronously
+```
+
+Kafka assigns each topic incarnation its own UUID. A receipt identifies that UUID, partition
+and offset and stores a payload fingerprint. Reuse of the same coordinates verifies the
+fingerprint before acknowledging. A business duplicate arriving at a new offset gets a new
+receipt with a duplicate outcome. An interrupted acknowledgement may cause Kafka to redeliver
+a committed message, and the receipt makes that replay idempotent. A failed PostgreSQL write
+rolls back the receipt, movement, and delivery audit and stops consumption before acknowledgement.
+Topic deletion and recreation should take place while consumers are stopped. Broker retention
+must cover the expected recovery gap. Monitor consumer lag and offset resets in longer-lived
+environments. The committed demo uses Kafka 4.1.1, one local broker, two partitions, replication
+factor one and plaintext listeners published to loopback.
+
+The design covers positive bookings and settlements in USD, EUR and GBP. External finance
+feeds, automated exchange-rate application and refund workflows remain future integrations.

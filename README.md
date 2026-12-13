@@ -14,6 +14,8 @@ review partial, late, duplicate, unmatched and different-currency settlements wi
 - [PostgreSQL tests](tests/test_postgres.py) cover concurrent replay, transaction rollback and
   exact integer amounts. [Local benchmark](evidence/benchmark.json) records three runs using
   1,000 synthetic bookings.
+- [Streaming recovery evidence](evidence/stream-first-run.json) covers Kafka offsets, a
+  PostgreSQL commit interruption, restart, rewind and late settlement.
 
 | Sample payment | Booked minor units | Settled minor units | Result |
 | --- | --- | --- | --- |
@@ -21,8 +23,8 @@ review partial, late, duplicate, unmatched and different-currency settlements wi
 | Partial payment | GBP 1,200 | GBP 1,100 | Underpaid by 100 minor units |
 | Currency mismatch | USD 1,000 | EUR 1,350 | Flagged for review |
 
-The table shows minor units. The current implementation uses a local, file-based pipeline with
-synthetic data and exact integer amounts for USD, EUR and GBP.
+The table shows minor units. JSONL and Kafka deliveries share the contract and canonical
+PostgreSQL ledger with exact integer amounts for USD, EUR and GBP.
 
 ## Start the local pipeline
 
@@ -68,4 +70,26 @@ databases, then drop them. The end-to-end script checks partial, late, duplicate
 and currency-mismatched records, the audit trail and both view cutoffs. See the
 [first-run evidence](evidence/first-run.json) and [architecture](ARCHITECTURE.md).
 
-The next integration is a streaming adapter feeding the same reconciliation contract.
+## Consume Kafka deliveries
+
+Start the opt-in broker and database with `docker compose --profile postgres --profile streaming up -d --wait`.
+Run `uv run --locked python scripts/verify_stream.py` to create an isolated topic and database,
+publish the synthetic event sequence and verify each recovery boundary. The verifier removes
+the scratch topic and database. Stop the development services with
+`docker compose --profile postgres --profile streaming stop`.
+
+For an existing local topic, initialize the PostgreSQL schema with `uv run --locked python -m finledger init`.
+This command also adds the receipt table to an existing batch database. Publish one contract
+event per Kafka message, preferably with its payment reference as key. Then run:
+
+```sh
+uv run --locked python -m finledger consume --topic settlement-events --group finledger-local --max-messages 100 --idle-seconds 8
+uv run --locked python -m finledger reconcile
+```
+
+The broker is loopback-only and defaults to `127.0.0.1:55435`. For a custom Compose port,
+set `FINLEDGER_KAFKA_BOOTSTRAP` or pass `--bootstrap`. Reuse the group to resume its acknowledged
+offsets. The bounded command exits on the message limit or an idle timeout. Inspect
+`finledger.kafka_receipts` for receipt coordinates and `batch_sha256`, then use `audit` to
+read the individual delivery outcome. Malformed, oversized and tombstone messages have reason
+codes and never change balances.

@@ -112,6 +112,27 @@ def batch_result(connection, digest, replayed):
     }
 
 
+def append_delivery(connection, checksum, line, raw, *, invalid_reason=None):
+    event_id, outcome, reason = None, "invalid", invalid_reason
+    if reason is None:
+        try:
+            event = parse_event(raw)
+        except ValueError as error:
+            reason = str(error)
+        else:
+            event_id = event.event_id
+            outcome, reason = classify(connection, event, checksum, line)
+    connection.execute(
+        """
+        INSERT INTO finledger.deliveries
+            (batch_sha256,line_number,body_sha256,event_id,outcome,reason)
+        VALUES (%s,%s,%s,%s,%s,%s)
+        """,
+        (checksum, line, hashlib.sha256(raw).hexdigest(), event_id, outcome, reason),
+    )
+    return outcome
+
+
 def load(dsn, path: Path, *, inject_failure=False) -> dict:
     with path.open("rb") as source, tempfile.TemporaryFile("w+b") as snapshot:
         digest = hashlib.sha256()
@@ -142,21 +163,7 @@ def load(dsn, path: Path, *, inject_failure=False) -> dict:
                 raw = raw.rstrip(b"\r\n")
                 if not raw.strip():
                     continue
-                try:
-                    event = parse_event(raw)
-                except ValueError as error:
-                    event_id, outcome, reason = None, "invalid", str(error)
-                else:
-                    event_id = event.event_id
-                    outcome, reason = classify(connection, event, checksum, line)
-                connection.execute(
-                    """
-                    INSERT INTO finledger.deliveries
-                        (batch_sha256,line_number,body_sha256,event_id,outcome,reason)
-                    VALUES (%s,%s,%s,%s,%s,%s)
-                    """,
-                    (checksum, line, hashlib.sha256(raw).hexdigest(), event_id, outcome, reason),
-                )
+                append_delivery(connection, checksum, line, raw)
             if inject_failure:
                 raise RuntimeError("Injected failure before commit")
             return batch_result(connection, checksum, False)

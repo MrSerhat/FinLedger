@@ -41,3 +41,13 @@ CREATE TABLE IF NOT EXISTS finledger.deliveries (
     reason text NOT NULL,
     PRIMARY KEY (batch_sha256, line_number)
 );
+
+CREATE TABLE IF NOT EXISTS finledger.kafka_receipts (
+    topic_id text NOT NULL,
+    topic text NOT NULL,
+    partition_id integer NOT NULL CHECK (partition_id >= 0),
+    record_offset bigint NOT NULL CHECK (record_offset >= 0),
+    payload_sha256 text NOT NULL CHECK (payload_sha256 ~ '^[0-9a-f]{64}$'),
+    batch_sha256 text UNIQUE NOT NULL REFERENCES finledger.batches (sha256),
+    PRIMARY KEY (topic_id, partition_id, record_offset)
+);
