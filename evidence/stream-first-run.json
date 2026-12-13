@@ -1,0 +1,23 @@
+{
+  "scope": "single local Kafka broker with two partitions and a disposable PostgreSQL database",
+  "postgresql": "16.16 (Debian 16.16-1.pgdg12+1)",
+  "produced": 18,
+  "next_offsets": {
+    "0": 11,
+    "1": 7
+  },
+  "initial_variance_minor": -400,
+  "final_variance_minor": 0,
+  "pre_commit_rollback_verified": true,
+  "post_commit_interruption_verified": true,
+  "same_group_resume_verified": true,
+  "full_replay_verified": true,
+  "receipts": 18,
+  "movements": 11,
+  "deliveries": {
+    "duplicate": 2,
+    "invalid": 4,
+    "conflict": 1,
+    "accepted": 11
+  }
+}

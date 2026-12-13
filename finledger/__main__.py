@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -18,6 +19,14 @@ def parse_args():
     commands.add_parser("init", help="Initialize the PostgreSQL schema")
     load = commands.add_parser("load", help="Atomically import a JSONL batch")
     load.add_argument("path", type=Path)
+    stream = commands.add_parser("consume", help="Apply a bounded set of local Kafka messages")
+    stream.add_argument("--topic", required=True)
+    stream.add_argument("--group", required=True)
+    stream.add_argument(
+        "--bootstrap", default=os.getenv("FINLEDGER_KAFKA_BOOTSTRAP", "127.0.0.1:55435")
+    )
+    stream.add_argument("--max-messages", type=int, default=100)
+    stream.add_argument("--idle-seconds", type=int, default=8)
     report = commands.add_parser("reconcile", help="Report settlement status per payment")
     report.add_argument("--as-of", type=timestamp, help="Event-time cutoff with a time zone")
     report.add_argument(
@@ -61,6 +70,17 @@ def main():
                 result = {"schema": "finledger", "initialized": True}
             case "load":
                 result = load(dsn, args.path)
+            case "consume":
+                from finledger.stream import consume
+
+                result = consume(
+                    dsn,
+                    args.bootstrap,
+                    args.topic,
+                    args.group,
+                    maximum=args.max_messages,
+                    idle_seconds=args.idle_seconds,
+                )
             case "reconcile":
                 result = reconcile(dsn, as_of=args.as_of, recorded_through=args.recorded_through)
             case "audit":

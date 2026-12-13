@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from finledger.store import audit, connect, initialize, load, reconcile, scratch_database
+from finledger.stream import store_message
 from finledger.synthetic import event, write_events
 
 
@@ -20,6 +21,34 @@ def fixture(tmp_path, name, *data):
     path = tmp_path / name
     write_events(path, data)
     return path
+
+
+def test_transport_receipt_uses_topic_identity_and_verifies_payload(database):
+    original = b'{"event_id":"booking-test","kind":"booking","movement_id":"booking-test","payment_ref":"test-payment","currency":"USD","amount_minor":500,"occurred_at":"2025-01-01T12:00:00Z"}'
+    first_topic = ("test-id-one", "settlements", 0, 0)
+    second_topic = ("test-id-two", "settlements", 0, 0)
+    assert store_message(database, *first_topic, original) == ("accepted", False)
+    assert store_message(database, *first_topic, original) == ("accepted", True)
+    with pytest.raises(ValueError, match="payload differs"):
+        store_message(database, *first_topic, original.replace(b"500", b"501"))
+    assert store_message(database, *second_topic, original) == ("duplicate", False)
+    with connect(database) as connection:
+        assert connection.execute("SELECT count(*) FROM finledger.kafka_receipts").fetchone() == (
+            2,
+        )
+        assert connection.execute("SELECT count(*) FROM finledger.movements").fetchone() == (1,)
+
+
+def test_tombstone_and_empty_message_are_distinct(database):
+    coord = ("test-id-three", "settlements", 1, 7)
+    assert store_message(database, *coord, None) == ("invalid", False)
+    assert store_message(database, *coord, None) == ("invalid", True)
+    with pytest.raises(ValueError, match="payload differs"):
+        store_message(database, *coord, b"")
+    with connect(database) as connection:
+        assert connection.execute("SELECT reason FROM finledger.deliveries").fetchone() == (
+            "kafka_tombstone",
+        )
 
 
 def test_alias_is_deduplicated_and_cannot_be_reused(database, tmp_path):

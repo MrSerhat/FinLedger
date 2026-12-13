@@ -12,9 +12,34 @@ services:
     volumes:
       - finledger_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U finledger -d finledger"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "finledger", "-d", "finledger"]
       interval: 2s
       timeout: 3s
       retries: 20
+  kafka:
+    profiles: [streaming]
+    image: apache/kafka:4.1.1@sha256:0bc1bb2478f45b6cea78864df86acdc11e8df2c5172477819a4d12942cbe5d40
+    environment:
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms256m
+      KAFKA_NODE_ID: '1'
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:${FINLEDGER_KAFKA_PORT:-55435},CONTROLLER://127.0.0.1:29093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:${FINLEDGER_KAFKA_PORT:-55435}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@127.0.0.1:29093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: '3'
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: '0'
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+    ports:
+      - 127.0.0.1:${FINLEDGER_KAFKA_PORT:-55435}:${FINLEDGER_KAFKA_PORT:-55435}
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "127.0.0.1:${FINLEDGER_KAFKA_PORT:-55435}", "--list"]
+      interval: 5s
+      timeout: 8s
+      retries: 16
 volumes:
   finledger_data:

@@ -25,3 +25,21 @@ jobs:
       - run: FINLEDGER_DSN="$FINLEDGER_TEST_DSN" uv run --locked python scripts/verify_e2e.py
       - run: docker compose --profile postgres down
         if: always()
+  streaming:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      FINLEDGER_POSTGRES_PASSWORD: ci-runner-only
+      FINLEDGER_DSN: host=127.0.0.1 port=55433 dbname=finledger user=finledger password=ci-runner-only
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install uv==0.13.9
+      - run: docker compose --profile postgres --profile streaming up -d --wait
+      - name: Verify Kafka offsets and recovery against PostgreSQL
+        run: uv run --locked python scripts/verify_stream.py
+      - run: docker compose --profile postgres --profile streaming down --volumes
+        if: always()
